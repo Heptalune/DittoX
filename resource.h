@@ -114,6 +114,18 @@
 #define IDB_STICKY_20_20                236
 #define IDB_PNG8                        237
 #define IDB_STICKY_16_16                237
+#define IDB_STAR_GRAY_32_32             392
+#define IDB_STAR_GRAY_24_24             393
+#define IDB_STAR_GRAY_20_20             394
+#define IDB_STAR_GRAY_16_16             395
+#define IDB_PIN_GRAY_32_32              396
+#define IDB_PIN_GRAY_24_24              397
+#define IDB_PIN_GRAY_20_20              398
+#define IDB_PIN_GRAY_16_16              399
+#define IDB_PIN_COLOR_32_32             400
+#define IDB_PIN_COLOR_24_24             401
+#define IDB_PIN_COLOR_20_20             402
+#define IDB_PIN_COLOR_16_16             403
 #define IDR_MENU1                       239
 #define IDR_MENU_GROUPS                 239
 #define IDB_PNG9                        241
@@ -458,6 +470,11 @@
 #define IDC_COMBO_THUMB_STYLE           2215
 #define IDC_COMBO_THUMB_SIZE            2216
 #define IDC_STATIC_THUMB_STYLE          2217
+#define IDC_HOTKEY_FAVORITE             2218
+#define IDC_CHECK_WIN_FAVORITE          2219
+#define IDC_COMBO_FAVORITE_MODE         2220
+#define IDC_STATIC_FAVORITE             2221
+#define IDC_STATIC_FAVORITE_MODE        2222
 #define IDC_STATIC_UPLINK               2178
 #define IDC_TYPES_TEXT                  2179
 #define IDC_TYPES_IMAGES                2180
@@ -786,6 +803,8 @@
 #define ID_MENU_SHOWSTARREDCLIPS        33000
 #define ID_SPECIALPASTE_PASTEASIMAGE    33001
 #define ID_MENU_GOTOENTRY               33002
+#define ID_MENU_TOGGLE_FAVORITE         33003
+#define ID_MENU_TOGGLE_PIN              33004
 
 // Next default values for new objects
 //

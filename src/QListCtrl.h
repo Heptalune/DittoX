@@ -45,6 +45,8 @@
 #define NM_FOCUS_ON_SEARCH			WM_USER+0x129
 #define NM_COPY_CLIP				WM_USER+0x130
 #define NM_UPDATE_SCROLLBAR			WM_USER+0x131
+#define NM_TOGGLE_FAVORITE			WM_USER+0x140
+#define NM_TOGGLE_PIN				WM_USER+0x141
 
 
 
@@ -94,6 +96,17 @@ public:
 public:
 	virtual ~CQListCtrl();
 
+	// Width (client px) hidden past the clip region on the right side of the
+	// control (native-scrollbar hide strip). Quick-action buttons anchor to
+	// the VISIBLE right edge = client right - hidden right width.
+	void SetHiddenRightWidth(int w) { m_hiddenRightWidth = w; }
+	int m_hiddenRightWidth;
+
+	// Force-hide the native scrollbars (display only). The list control
+	// re-shows them on every content/size change, so this is re-applied
+	// after layout changes and scrolls.
+	void HideNativeScrollBar();
+
 	void SetNumberOfLinesPerRow(int nLines, bool force);
 	void GetSelectionIndexes(ARRAY &arr);
 	void GetSelectionItemData(ARRAY &arr);
@@ -141,6 +154,7 @@ protected:
 	BOOL GetClipData(int nItem, CClipFormat &Clip);
 	BOOL DrawBitMap(int nItem, CRect &crRect, CDC *pDC, const CString &csDescription, bool &bHideText);
 	bool MouseInScrollBarArea(CRect crWindow, CPoint point);
+	CRect ActionButtonRect(int nItem, int kind);
 	BOOL DrawRtfText(int nItem, CRect &crRect, CDC *pDC);
 	void StopHideScrollBarTimer();
 	bool IsHexString(const CString& str);
@@ -163,6 +177,10 @@ protected:
 	CGdiImageDrawer m_inFolderImage;
 	CGdiImageDrawer m_shortCutImage;
 	CGdiImageDrawer m_stickyImage;
+	CGdiImageDrawer m_starImage;
+	CGdiImageDrawer m_starGrayImage;
+	CGdiImageDrawer m_pinImage;
+	CGdiImageDrawer m_pinGrayImage;
 	int m_rowHeight;
 	CString m_searchText;
 	BOOL m_showIfClipWasPasted;
@@ -183,10 +201,12 @@ protected:
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnSelectionChange(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar);
+	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);
 	//}}AFX_MSG
 	afx_msg BOOL OnToolTipText(UINT id, NMHDR * pNMHDR, LRESULT * pResult);
 	afx_msg void MeasureItem(LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
+	afx_msg void OnWindowPosChanged(WINDOWPOS* lpwndpos);
 	DECLARE_MESSAGE_MAP()
 public:
 	afx_msg void OnKillFocus(CWnd* pNewWnd);

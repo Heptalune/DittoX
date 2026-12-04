@@ -735,20 +735,17 @@ bool CClip::SetDescFromType()
 		HDROP drop = (HDROP)GlobalLock(m_Formats[nCF_HDROPIndex].m_hgData);
 		int nNumFiles = min(5, DragQueryFile(drop, -1, NULL, 0));
 
-		if(nNumFiles > 1)
-			m_Desc = "Copied Files - ";
-		else
-			m_Desc = "Copied File - ";
+		// By default file formats are not "shown" as files: the clipboard
+		// entry simply displays the absolute path(s) of the copied file(s),
+		// one per line, with no "Copied File" prefix.
+		m_Desc.Empty();
 
 		TCHAR file[MAX_PATH];
-		
+
 		for(int nFile = 0; nFile < nNumFiles; nFile++)
 		{
 			if(DragQueryFile(drop, nFile, file, sizeof(file)) > 0)
 			{
-				CPath path(file);
-				m_Desc += path.GetName();
-				m_Desc += " - ";
 				m_Desc += file;
 				m_Desc += "\n";
 			}

@@ -29,6 +29,11 @@ static char THIS_FILE[] = __FILE__;
 #define COLOR_SHADOW			RGB(245, 245, 245)
 #define DUMMY_COL_WIDTH			2
 
+// Favorite / pin quick-action buttons drawn at the right of each row.
+#define BTN_SIZE_DIP			18
+#define BTN_GAP_DIP			4
+#define BTN_RIGHT_MARGIN_DIP	10
+
 #define TIMER_HIDE_SCROL	2
 #define TIMER_SHOW_SCROLL	3
 
@@ -206,6 +211,7 @@ CQListCtrl::CQListCtrl()
 	m_rowHeight = 50;
 	m_mouseOverScrollAreaStart = 0;
 	m_showIfClipWasPasted = TRUE;
+	m_hiddenRightWidth = 0;
 }
 
 CQListCtrl::~CQListCtrl()
@@ -239,6 +245,7 @@ BEGIN_MESSAGE_MAP(CQListCtrl, CListCtrl)
 	ON_WM_HSCROLL()
 	ON_WM_TIMER()
 	ON_NOTIFY_REFLECT(LVN_ITEMCHANGED, OnSelectionChange)
+	ON_WM_LBUTTONDOWN()
 	ON_WM_VSCROLL()
 	ON_WM_WINDOWPOSCHANGED()
 	//}}AFX_MSG_MAP
@@ -379,8 +386,10 @@ void CQListCtrl::MeasureItem(LPMEASUREITEMSTRUCT lpMeasureItemStruct)
 	GetTextMetrics(hDC, &tm);
 	if (m_windowDpi != NULL)
 	{
+		// Row height follows the configured line count and DPI only; the
+		// text box has a fixed size that scales with the whole panel.
 		lpMeasureItemStruct->itemHeight = ((tm.tmHeight + tm.tmExternalLeading) * m_linesPerRow) + m_windowDpi->Scale(ROW_BOTTOM_BORDER);
-		if (CGetSetOptions::m_bDrawThumbnail && CGetSetOptions::m_nThumbStyle == 1)
+		if (CGetSetOptions::m_bDrawThumbnail && CGetSetOptions::m_nThumbStyle != 1)
 		{
 			int nThumbRow = m_windowDpi->Scale(CGetSetOptions::m_nThumbSize) + m_windowDpi->Scale(ROW_BOTTOM_BORDER);
 			if (lpMeasureItemStruct->itemHeight < nThumbRow)
@@ -390,6 +399,36 @@ void CQListCtrl::MeasureItem(LPMEASUREITEMSTRUCT lpMeasureItemStruct)
 	}
 	SelectObject(hDC, hFontOld);
 	::ReleaseDC(NULL, hDC);
+}
+
+// Returns the rectangle of the favorite (star) or pin quick-action button for a row.
+// kind: 0 = favorite, 1 = pin.  All coordinates are client coordinates.
+CRect CQListCtrl::ActionButtonRect(int nItem, int kind)
+{
+	CRect rcItem;
+	GetItemRect(nItem, rcItem, LVIR_BOUNDS);
+
+	CRect rcClient;
+	GetClientRect(&rcClient);
+
+	int size = m_windowDpi->Scale(BTN_SIZE_DIP);
+	int gap = m_windowDpi->Scale(BTN_GAP_DIP);
+	int margin = m_windowDpi->Scale(BTN_RIGHT_MARGIN_DIP);
+
+	// When the native scrollbar is visible it occupies the right edge of the
+	// client area; start the quick-action buttons to its left.
+	int scrollReserve = 0;
+	if (CGetSetOptions::m_useModernScrollBar == FALSE &&
+		(GetStyle() & WS_VSCROLL) != 0)
+	{
+		scrollReserve = ::GetSystemMetrics(SM_CXVSCROLL) + m_windowDpi->Scale(2);
+	}
+
+	// Pin is the rightmost button; star sits to its left.
+	int right = rcClient.right - m_hiddenRightWidth - scrollReserve - margin
+		- (kind == 1 ? 0 : (size + gap));
+	int top = rcItem.top + (rcItem.Height() - size) / 2;
+	return CRect(right - size, top, right, top + size);
 }
 
 void CQListCtrl::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
@@ -513,6 +552,9 @@ void CQListCtrl::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 
 		DrawCopiedColorCode(csText, rcText, pDC);
 
+		// Thumbnail style: 0 = thumbnails only, 1 = absolute path only, 2 = thumbnail + path.
+		// In "thumbnails only" mode the description text is suppressed when a
+		// thumbnail was drawn; in "path only" mode no thumbnail is drawn at all.
 		bool bHideText = false;
 		DrawBitMap(nItem, rcText, pDC, csText, bHideText);
 
@@ -550,20 +592,38 @@ void CQListCtrl::OnCustomdrawList(NMHDR* pNMHDR, LRESULT* pResult)
 			}
 		}
 
+		// Reserve room on the right for the two quick-action buttons.
+		CRect rcStar = ActionButtonRect(nItem, 0);
+		CRect rcPin = ActionButtonRect(nItem, 1);
+		rcText.right = rcStar.left - m_windowDpi->Scale(2);
+
 		if (bHideText == false && DrawRtfText(nItem, rcText, pDC) == FALSE)
 		{
 			auto highlightColor = CGetSetOptions::m_Theme.SearchTextHighlight();
 			//use unprintable characters so it doesn't find copied html to convert
+			// DT_EDITCONTROL lets very long unbroken strings (URLs, paths) wrap
+			// at any character instead of being clipped; no DT_VCENTER so a
+			// full multi-line description is never pushed out of the rect.
+			DWORD dwTextFlags = DT_EXPANDTABS | DT_NOPREFIX | DT_WORDBREAK | DT_EDITCONTROL;
 			if (m_searchText.GetLength() > 0 &&
 				FindNoCaseAndInsert(csText, m_searchText, StrF(_T("\x01\x04 color='#%02x%02x%02x'\x02"), GetRValue(highlightColor), GetGValue(highlightColor), GetBValue(highlightColor)), _T("\x01\x03\x04\x02"), m_linesPerRow) > 0)
 			{
-				DrawHTML(pDC->m_hDC, csText, csText.GetLength(), rcText, DT_VCENTER | DT_EXPANDTABS | DT_NOPREFIX | DT_WORDBREAK);
+				DrawHTML(pDC->m_hDC, csText, csText.GetLength(), rcText, dwTextFlags);
 			}
 			else
 			{
-				pDC->DrawText(csText, rcText, DT_VCENTER | DT_EXPANDTABS | DT_NOPREFIX | DT_WORDBREAK);
+				pDC->DrawText(csText, rcText, dwTextFlags);
 			}
 		}
+
+		// Draw the favorite / pin quick-action buttons (colored when active).
+		bool bFavorite = strSymbols.Find(_T("<favorite>")) >= 0;
+		bool bPinned = strSymbols.Find(_T("<pinsticky>")) >= 0;
+		int btnTop = rcStar.top;
+		CGdiImageDrawer* pStar = bFavorite ? &m_starImage : &m_starGrayImage;
+		CGdiImageDrawer* pPin = bPinned ? &m_pinImage : &m_pinGrayImage;
+		pStar->Draw(pDC, *m_windowDpi, this, rcStar.left, btnTop, false, false);
+		pPin->Draw(pDC, *m_windowDpi, this, rcPin.left, btnTop, false, false);
 
 		// Draw a focus rect around the item if necessary.
 		//if(bListHasFocus && (rItem.state & LVIS_FOCUSED))
@@ -1096,81 +1156,109 @@ BOOL CQListCtrl::DrawBitMap(int nItem, CRect& crRect, CDC* pDC, const CString& c
 
 	bHideText = false;
 	BOOL bDrawn = FALSE;
-	BOOL bLarge = (CGetSetOptions::m_nThumbStyle == 1);
+
+	// Thumbnail style: 0 = thumbnails only, 1 = absolute path only, 2 = thumbnail + path.
+	long nThumbStyle = CGetSetOptions::m_nThumbStyle;
+	bool bShowThumb = (nThumbStyle != 1);
+	bool bShowText = (nThumbStyle != 0);
 	int iconSize = m_windowDpi->Scale(CGetSetOptions::m_nThumbSize);
 
-	CClipFormatQListCtrl* format = GetItem_CF_DIB_ClipFormat(nItem);
-	if (format != NULL)
+	if (bShowThumb)
 	{
-		HGLOBAL smallImage = format->GetDibFittingToHeight(pDC, bLarge ? iconSize : crRect.Height());
-		if (smallImage != NULL)
+		CClipFormatQListCtrl* format = GetItem_CF_DIB_ClipFormat(nItem);
+		if (format != NULL)
 		{
-			int nWidth = 0;
-			if (CBitmapHelper::DrawDIB(pDC, smallImage, crRect.left, crRect.top, nWidth))
+			HGLOBAL smallImage = format->GetDibFittingToHeight(pDC, iconSize);
+			if (smallImage != NULL)
 			{
-				crRect.left += nWidth + 3;
-				bDrawn = TRUE;
-				if (bLarge) bHideText = true;
-			}
-		}
-	}
-
-	if (!bDrawn && csDescription.Find(_T("CF_DIB")) == 0)
-	{
-		crRect.left += bLarge ? iconSize : crRect.Height();
-	}
-
-	if (!bDrawn && (csDescription.Find(_T("Copied File")) == 0 ||
-		csDescription.Find(_T("Copied Files")) == 0 ||
-		csDescription.Find(_T("已复制文件")) == 0 ))
-	{
-		// Copied file: draw a real thumbnail of the file contents.
-		int iFirst = csDescription.Find(_T(" - "));
-		int iPath = (iFirst >= 0) ? csDescription.Find(_T(" - "), iFirst + 3) : -1;
-		if (iPath >= 0)
-		{
-			CString csPath = csDescription.Mid(iPath + 3);
-			csPath = csPath.SpanExcluding(_T("\r\n"));
-
-			int drawSize = bLarge ? iconSize : m_windowDpi->Scale(16);
-			HBITMAP hThumb = NULL;
-			CComPtr<IShellItem> shellItem;
-			if (SUCCEEDED(::SHCreateItemFromParsingName(csPath, NULL, IID_PPV_ARGS(&shellItem))))
-			{
-				CComPtr<IShellItemImageFactory> factory;
-				if (SUCCEEDED(shellItem->QueryInterface(IID_PPV_ARGS(&factory))))
+				int nWidth = 0;
+				if (CBitmapHelper::DrawDIB(pDC, smallImage, crRect.left, crRect.top, nWidth))
 				{
-					SIZE size = { drawSize, drawSize };
-					factory->GetImage(size, SIIGBF_THUMBNAILONLY | SIIGBF_RESIZETOFIT, &hThumb);
+					crRect.left += nWidth + 3;
+					bDrawn = TRUE;
+					if (!bShowText) bHideText = true;
 				}
 			}
+		}
 
-			if (hThumb != NULL)
+		if (!bDrawn && csDescription.Find(_T("CF_DIB")) == 0)
+		{
+			crRect.left += iconSize;
+		}
+
+		if (!bDrawn)
+		{
+			// File clips: always try to render a real thumbnail from the actual
+			// file (from its CF_HDROP data, not from the description text).
+			CString csPath;
+			CClipFormat dropFormat;
+			dropFormat.m_cfType = CF_HDROP;
+			dropFormat.m_hgData = NULL;
+			if (GetClipData(nItem, dropFormat) && dropFormat.m_hgData != NULL)
 			{
-				CDC memDC;
-				memDC.CreateCompatibleDC(pDC);
-				CBitmap bmp;
-				bmp.Attach(hThumb);
-				CBitmap* pOld = memDC.SelectObject(&bmp);
-				pDC->BitBlt(crRect.left, crRect.top, drawSize, drawSize, &memDC, 0, 0, SRCCOPY);
-				memDC.SelectObject(pOld);
-				crRect.left += drawSize + 3;
-				bDrawn = TRUE;
-				if (bLarge) bHideText = true;
-			}
-			else
-			{
-				SHFILEINFO sfi = { 0 };
-				if (::SHGetFileInfo(csPath, 0, &sfi, sizeof(sfi),
-					SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES) != 0 &&
-					sfi.hIcon != NULL)
+				HDROP drop = (HDROP)::GlobalLock(dropFormat.m_hgData);
+				if (drop != NULL)
 				{
-					::DrawIconEx(pDC->GetSafeHdc(), crRect.left, crRect.top, sfi.hIcon,
-						drawSize, drawSize, 0, NULL, DI_NORMAL);
-					::DestroyIcon(sfi.hIcon);
+					TCHAR file[MAX_PATH] = { 0 };
+					if (::DragQueryFile(drop, 0, file, MAX_PATH) > 0)
+						csPath = file;
+					::GlobalUnlock(dropFormat.m_hgData);
+				}
+				::GlobalFree(dropFormat.m_hgData);
+			}
+
+			// Fallback: description lines are absolute paths (new default format).
+			if (csPath.IsEmpty())
+			{
+				csPath = csDescription.SpanExcluding(_T("\r\n"));
+				if (csPath.GetLength() < 3 || csPath.Find(_T(':')) != 1)
+					csPath.Empty();
+			}
+
+			if (!csPath.IsEmpty())
+			{
+				int drawSize = iconSize;
+				HBITMAP hThumb = NULL;
+				CComPtr<IShellItem> shellItem;
+				if (SUCCEEDED(::SHCreateItemFromParsingName(csPath, NULL, IID_PPV_ARGS(&shellItem))))
+				{
+					CComPtr<IShellItemImageFactory> factory;
+					if (SUCCEEDED(shellItem->QueryInterface(IID_PPV_ARGS(&factory))))
+					{
+						SIZE size = { drawSize, drawSize };
+						// No THUMBNAILONLY: also get real file-type icons for
+						// documents/exes that have no cached thumbnail.
+						factory->GetImage(size, SIIGBF_RESIZETOFIT, &hThumb);
+					}
+				}
+
+				if (hThumb != NULL)
+				{
+					CDC memDC;
+					memDC.CreateCompatibleDC(pDC);
+					CBitmap bmp;
+					bmp.Attach(hThumb);
+					CBitmap* pOld = memDC.SelectObject(&bmp);
+					pDC->BitBlt(crRect.left, crRect.top, drawSize, drawSize, &memDC, 0, 0, SRCCOPY);
+					memDC.SelectObject(pOld);
 					crRect.left += drawSize + 3;
 					bDrawn = TRUE;
-					if (bLarge) bHideText = true;
+					if (!bShowText) bHideText = true;
+				}
+				else
+				{
+					SHFILEINFO sfi = { 0 };
+					if (::SHGetFileInfo(csPath, 0, &sfi, sizeof(sfi),
+						SHGFI_ICON | SHGFI_SMALLICON) != 0 &&
+						sfi.hIcon != NULL)
+					{
+						::DrawIconEx(pDC->GetSafeHdc(), crRect.left, crRect.top, sfi.hIcon,
+							drawSize, drawSize, 0, NULL, DI_NORMAL);
+						::DestroyIcon(sfi.hIcon);
+						crRect.left += drawSize + 3;
+						bDrawn = TRUE;
+						if (!bShowText) bHideText = true;
+					}
 				}
 			}
 		}
@@ -1558,6 +1646,7 @@ CClipFormatQListCtrl* CQListCtrl::GetItem_CF_RTF_ClipFormat(int nItem)
 void CQListCtrl::OnHScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 {
 	CListCtrl::OnHScroll(nSBCode, nPos, pScrollBar);
+	HideNativeScrollBar();
 }
 
 void CQListCtrl::DestroyAndCreateAccelerator(BOOL bCreate, CppSQLite3DB& db)
@@ -1694,7 +1783,8 @@ void CQListCtrl::SetLogFont(LOGFONT& font)
 void CQListCtrl::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBar)
 {
 	CListCtrl::OnVScroll(nSBCode, nPos, pScrollBar);
-	
+	HideNativeScrollBar();
+
 	// Notify parent to update modern scrollbar
 	CWnd* pParent = GetParent();
 	if (pParent && pParent->GetSafeHwnd())
@@ -1729,6 +1819,37 @@ BOOL CQListCtrl::OnItemDeleted(long lID)
 	BOOL bRet2 = m_RTFData.RemoveKey(lID);
 
 	return (bRet2);
+}
+
+void CQListCtrl::OnLButtonDown(UINT nFlags, CPoint point)
+{
+	// Hit-test the favorite / pin quick-action buttons before normal list handling.
+	// ActionButtonRect returns coordinates in the list's "item" space; add the
+	// horizontal scroll offset to compare with a client point.
+	CPoint pt = point;
+	int nStart = GetTopIndex();
+	int nEnd = nStart + GetCountPerPage() + 2;
+	if (nEnd > GetItemCount()) nEnd = GetItemCount();
+	for (int i = nStart; i < nEnd; i++)
+	{
+		CRect rcStar = ActionButtonRect(i, 0);
+		CRect rcPin = ActionButtonRect(i, 1);
+		int hScroll = GetScrollPos(SB_HORZ);
+		rcStar.OffsetRect(-hScroll, 0);
+		rcPin.OffsetRect(-hScroll, 0);
+		if (rcStar.PtInRect(pt))
+		{
+			GetParent()->PostMessage(NM_TOGGLE_FAVORITE, (WPARAM)i, 0);
+			return;
+		}
+		if (rcPin.PtInRect(pt))
+		{
+			GetParent()->PostMessage(NM_TOGGLE_PIN, (WPARAM)i, 0);
+			return;
+		}
+	}
+
+	CListCtrl::OnLButtonDown(nFlags, point);
 }
 
 void CQListCtrl::OnMouseMove(UINT nFlags, CPoint point)
@@ -1838,6 +1959,40 @@ void CQListCtrl::SetDpiInfo(CDPI* dpi)
 
 	m_stickyImage.Reset();
 	m_stickyImage.LoadStdImageDPI(m_windowDpi->GetDPI(), IDB_STICKY_16_16, IDB_STICKY_20_20, IDB_STICKY_24_24, IDB_STICKY_24_24, IDB_STICKY_32_32, _T("PNG"));
+
+	m_starImage.Reset();
+	m_starImage.LoadStdImageDPI(m_windowDpi->GetDPI(), IDB_YELLOW_STAR_16_16, IDB_YELLOW_STAR_20_20, IDB_YELLOW_STAR_24_24, IDB_YELLOW_STAR_24_24, IDB_YELLOW_STAR_32_32, _T("PNG"));
+
+	m_starGrayImage.Reset();
+	m_starGrayImage.LoadStdImageDPI(m_windowDpi->GetDPI(), IDB_STAR_GRAY_16_16, IDB_STAR_GRAY_20_20, IDB_STAR_GRAY_24_24, IDB_STAR_GRAY_24_24, IDB_STAR_GRAY_32_32, _T("PNG"));
+
+	m_pinImage.Reset();
+	m_pinImage.LoadStdImageDPI(m_windowDpi->GetDPI(), IDB_PIN_COLOR_16_16, IDB_PIN_COLOR_20_20, IDB_PIN_COLOR_24_24, IDB_PIN_COLOR_24_24, IDB_PIN_COLOR_32_32, _T("PNG"));
+
+	m_pinGrayImage.Reset();
+	m_pinGrayImage.LoadStdImageDPI(m_windowDpi->GetDPI(), IDB_PIN_GRAY_16_16, IDB_PIN_GRAY_20_20, IDB_PIN_GRAY_24_24, IDB_PIN_GRAY_24_24, IDB_PIN_GRAY_32_32, _T("PNG"));
+}
+
+void CQListCtrl::HideNativeScrollBar()
+{
+	// The horizontal scrollbar is never wanted: all clip text wraps to the
+	// available width, so there is nothing to scroll horizontally.
+	ShowScrollBar(SB_HORZ, FALSE);
+
+	if (CGetSetOptions::m_useModernScrollBar)
+	{
+		// Modern bar replaces the native one; hide the vertical one too.
+		ShowScrollBar(SB_VERT, FALSE);
+	}
+}
+
+void CQListCtrl::OnWindowPosChanged(WINDOWPOS* lpwndpos)
+{
+	CListCtrl::OnWindowPosChanged(lpwndpos);
+
+	// The control re-shows its native scrollbars whenever it recalculates
+	// layout (resize, item count change, DPI change). Re-hide ours.
+	HideNativeScrollBar();
 }
 
 void CQListCtrl::OnMouseHWheel(UINT nFlags, short zDelta, CPoint pt)

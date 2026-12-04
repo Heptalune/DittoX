@@ -51,6 +51,7 @@ void COptionsGeneral::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_CHECK_ECO_MODE, m_btEcoMode);
 	DDX_Control(pDX, IDC_COMBO_THUMB_STYLE, m_cbThumbStyle);
 	DDX_Control(pDX, IDC_COMBO_THUMB_SIZE, m_cbThumbSize);
+	DDX_Control(pDX, IDC_COMBO_FAVORITE_MODE, m_cbFavoriteMode);
 	DDX_Control(pDX, IDC_COMBO_LANGUAGE, m_cbLanguage);
 	DDX_Control(pDX, IDC_PATH, m_ePath);
 	DDX_Control(pDX, IDC_EXPIRE_AFTER, m_eExpireAfter);
@@ -116,11 +117,20 @@ BOOL COptionsGeneral::OnInitDialog()
 	m_btEcoMode.SetCheck(CGetSetOptions::GetEcoMode());
 
 	// Thumbnail style dropdown - entries are positional, matching m_nThumbStyle.
-	int nStyle = m_cbThumbStyle.AddString(theApp.m_Language.GetString("ThumbStyleSmall", "文字 + 小图"));
+	// 0 = thumbnails only, 1 = absolute path only, 2 = thumbnail + path.
+	int nStyle = m_cbThumbStyle.AddString(theApp.m_Language.GetString("ThumbStyleThumbOnly", "仅显示缩略图"));
 	m_cbThumbStyle.SetItemData(nStyle, 0);
-	nStyle = m_cbThumbStyle.AddString(theApp.m_Language.GetString("ThumbStyleLarge", "只显示大缩略图"));
+	nStyle = m_cbThumbStyle.AddString(theApp.m_Language.GetString("ThumbStylePathOnly", "显示绝对地址"));
 	m_cbThumbStyle.SetItemData(nStyle, 1);
+	nStyle = m_cbThumbStyle.AddString(theApp.m_Language.GetString("ThumbStyleThumbAndPath", "缩略图 + 位置"));
+	m_cbThumbStyle.SetItemData(nStyle, 2);
 	m_cbThumbStyle.SetCurSel(CGetSetOptions::GetThumbStyle());
+
+	// Favorite window mode: 0 = toggle, 1 = always new window.
+	m_cbFavoriteMode.ResetContent();
+	m_cbFavoriteMode.AddString(theApp.m_Language.GetString("FavoriteModeToggle", _T("切换窗口")));
+	m_cbFavoriteMode.AddString(theApp.m_Language.GetString("FavoriteModeNew", _T("新开窗口")));
+	m_cbFavoriteMode.SetCurSel(CGetSetOptions::GetFavoriteWindowMode());
 
 	static const int sizes[] = { 24, 32, 48, 64, 96 };
 	for (int i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
@@ -257,6 +267,9 @@ BOOL COptionsGeneral::OnApply()
 		CGetSetOptions::SetThumbStyle((long)m_cbThumbStyle.GetItemData(m_cbThumbStyle.GetCurSel()));
 	if (m_cbThumbSize.GetCurSel() >= 0)
 		CGetSetOptions::SetThumbSize((long)m_cbThumbSize.GetItemData(m_cbThumbSize.GetCurSel()));
+
+	if (m_cbFavoriteMode.GetCurSel() >= 0)
+		CGetSetOptions::SetFavoriteWindowMode(m_cbFavoriteMode.GetCurSel());
 
 	CGetSetOptions::SetCheckForMaxEntries(m_btMaximumCheck.GetCheck());
 	CGetSetOptions::SetCheckForExpiredEntries(m_btExpire.GetCheck());

@@ -45,6 +45,7 @@ public:
 	CButton	m_btEcoMode;
 	CComboBox m_cbThumbStyle;
 	CComboBox m_cbThumbSize;
+	CComboBox m_cbFavoriteMode;
 	CButton m_btSaveMultiPaste;
 	CString	m_csPlaySound;
 	CEdit m_ClipSeparator;

@@ -55,6 +55,7 @@ public:
 	CHotKey* m_pDittoXHotKey; // activate dittoX's qpaste window
 	CHotKey* m_pDittoXHotKey2; // activate dittoX's qpaste window
 	CHotKey* m_pDittoXHotKey3; // activate dittoX's qpaste window
+	CHotKey* m_pFavoriteHotKey; // activate the favorites-only clipboard window
 
 	CHotKey* m_pTextOnlyPaste;
 	CHotKey* m_pSaveClipboard;

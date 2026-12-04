@@ -81,6 +81,7 @@ CQPasteWnd::CQPasteWnd()
 	m_extraDataCounter = 0;
 	m_noSearchResults = false;
 	m_bShowStarredClips = false;
+	m_bFavoriteMode = false;
 	m_lastDbWrite = 0;
 	m_pendingRefresh = false;
 	m_lastNonActiveMouseMove = 0;
@@ -228,6 +229,10 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_SAVECURRENTCLIPBOARD, &CQPasteWnd::OnMenuSavecurrentclipboard)
 	ON_UPDATE_COMMAND_UI(ID_MENU_SAVECURRENTCLIPBOARD, &CQPasteWnd::OnUpdateMenuSavecurrentclipboard)
 	ON_MESSAGE(NM_MOVE_TO_GROUP, OnListMoveSelectionToGroup)
+	ON_MESSAGE(NM_TOGGLE_FAVORITE, OnToggleFavoriteByIndex)
+	ON_MESSAGE(NM_TOGGLE_PIN, OnTogglePinByIndex)
+	ON_COMMAND(ID_MENU_TOGGLE_FAVORITE, OnToggleFavorite)
+	ON_COMMAND(ID_MENU_TOGGLE_PIN, OnTogglePin)
 	ON_COMMAND(ID_CLIPORDER_MOVEUP, &CQPasteWnd::OnCliporderMoveup)
 	ON_UPDATE_COMMAND_UI(ID_CLIPORDER_MOVEUP, &CQPasteWnd::OnUpdateCliporderMoveup)
 	ON_COMMAND(ID_CLIPORDER_MOVEDOWN, &CQPasteWnd::OnCliporderMovedown)
@@ -637,21 +642,41 @@ void CQPasteWnd::MoveControls()
 	int listBoxBottomOffset = m_DittoXWindow.m_dpi.Scale(searchRowStart);
 
 	int extraSize = 0;
+	// Width reserved for the docked modern scrollbar strip on the right.
+	int dockedScrollWidth = 0;
 
-	// Hide native scrollbar if using modern scrollbar OR if scrollbar is set to not always show
-	bool hideNativeScrollbar = CGetSetOptions::m_useModernScrollBar || 
-		(m_showScrollBars == false && CGetSetOptions::m_showScrollBar == false);
+	// Only hide the native scrollbar when the modern scrollbar replaces it.
+	// When the modern bar is off, always keep the native one visible.
+	bool hideNativeScrollbar = CGetSetOptions::m_useModernScrollBar;
+
+	// Docked modern scrollbar: list stops before the strip, scrollbar sits beside it.
+	bool dockModernScrollbar = CGetSetOptions::m_useModernScrollBar;
+
+	if (dockModernScrollbar)
+	{
+		// Reserve a slim strip on the right for the modern scrollbar. The strip
+		// sits flush against the list content ("joined" look) - only the idle
+		// bar width plus a small gap is held back, so the bar visually touches
+		// the content edge instead of leaving a blank band.
+		dockedScrollWidth = m_DittoXWindow.m_dpi.Scale(m_modernScrollBar.GetBarWidth() + 1);
+		m_modernScrollBar.SetDocked(true);
+	}
+	else
+	{
+		m_modernScrollBar.SetDocked(false);
+	}
 
 	if (hideNativeScrollbar)
 	{
-		extraSize = m_DittoXWindow.m_dpi.Scale(::GetSystemMetrics(SM_CXVSCROLL));
+		// Hide the native scrollbar entirely (display only - scroll info stays
+		// valid, wheel/keyboard scrolling is unaffected and the docked modern
+		// scrollbar renders the position). The list re-applies this itself
+		// after every layout change / scroll, since the control re-shows its
+		// native bars on those events.
+		m_lstHeader.HideNativeScrollBar();
 
 		CRgn rgnRect;
-		CRect r;
-		m_lstHeader.GetWindowRect(&r);
-
-		rgnRect.CreateRectRgn(0, 0, cx, (cy - listBoxBottomOffset - topOfListBox) );
-
+		rgnRect.CreateRectRgn(0, 0, cx - dockedScrollWidth, (cy - listBoxBottomOffset - topOfListBox));
 		m_lstHeader.SetWindowRgn(rgnRect, TRUE);
 	}
 	else
@@ -675,8 +700,14 @@ void CQPasteWnd::MoveControls()
 		m_lstHeader.ShowWindow(SW_SHOW);
 		m_noSearchResultsStatic.ShowWindow(SW_HIDE);
 
-		m_lstHeader.MoveWindow(0, topOfListBox, cx + extraSize, cy - listBoxBottomOffset - topOfListBox + extraSize + 1);
-		m_lstHeader.SetColumnWidth(0, cx + extraSize);
+		// List ends before the reserved dock strip; the modern scrollbar sits
+		// flush against the content edge ("joined" look).
+		int listWidth = cx - dockedScrollWidth;
+		int listHeight = cy - listBoxBottomOffset - topOfListBox + 1;
+		m_lstHeader.MoveWindow(0, topOfListBox, listWidth, listHeight);
+		m_lstHeader.SetColumnWidth(0, listWidth);
+
+		m_lstHeader.SetHiddenRightWidth(0);
 
 		// Update modern scrollbar position and visibility (only if enabled)
 		if (CGetSetOptions::m_useModernScrollBar)
@@ -1341,7 +1372,12 @@ void CQPasteWnd::UpdateStatus(bool bRepaintImmediately)
 		title += theApp.m_Language.GetString("disconnected", "[已断开]");
 	}
 
-	if (m_bShowStarredClips)
+	if (m_bFavoriteMode)
+	{
+		title += _T(" ");
+		title += theApp.m_Language.GetString("favorite_clips", "[收藏]");
+	}
+	else if (m_bShowStarredClips)
 	{
 		title += _T(" ");
 		title += theApp.m_Language.GetString("starred_clips", "[置顶条目]");
@@ -1385,7 +1421,11 @@ void CQPasteWnd::UpdateStatus(bool bRepaintImmediately)
 		windowTitle += StrF(_T(" %s"), theApp.m_Language.GetString("disconnected", "[已断开]"));
 	}
 
-	if (m_bShowStarredClips)
+	if (m_bFavoriteMode)
+	{
+		windowTitle += StrF(_T(" %s"), theApp.m_Language.GetString("favorite_clips", "[收藏]"));
+	}
+	else if (m_bShowStarredClips)
 	{
 		windowTitle += StrF(_T(" %s"), theApp.m_Language.GetString("starred_clips", "[置顶条目]"));
 	}
@@ -1410,10 +1450,16 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch)
 	CString strFilter;
 	CString strParentFilter;
 	CString strStarredFilter = _T("Main.bIsGroup = 0 AND Main.lDontAutoDelete > 0");
+	CString strFavoriteFilter = _T("Main.bIsGroup = 0 AND Main.bFavorite > 0");
 	CString csSort;
 
+	if (m_bFavoriteMode)
+	{
+		csSort = _T("Main.stickyClipOrder DESC, Main.bIsGroup ASC, Main.clipOrder DESC");
+		strFilter = strFavoriteFilter;
+	}
 	// History Groupiter->m_stickyClipGroupOrder = clip.m_stickyClipGroupOrder;
-	if (m_bShowStarredClips)
+	else if (m_bShowStarredClips)
 	{
 		csSort = "Main.stickyClipOrder DESC, "
 			"Main.bIsGroup ASC, "
@@ -1475,7 +1521,7 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch)
 
 	if (csSQLSearch == "")
 	{
-		m_strSQLSearch = m_bShowStarredClips ? strFilter : _T("");
+		m_strSQLSearch = (m_bShowStarredClips || m_bFavoriteMode) ? strFilter : _T("");
 		m_strSearch = "";
 	}
 	else
@@ -1579,10 +1625,10 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch)
 			strFilter += strParentFilter;
 		}
 
-		if (m_bShowStarredClips)
+		if (m_bShowStarredClips || m_bFavoriteMode)
 		{
 			strFilter += " AND (";
-			strFilter += strStarredFilter;
+			strFilter += m_bFavoriteMode ? strFavoriteFilter : strStarredFilter;
 			strFilter += ")";
 		}
 
@@ -1597,7 +1643,7 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch)
 	countSql.Format(_T("SELECT COUNT(%s Main.lID) FROM Main %s where %s"), IsDistinct, dataJoin, strFilter);
 
 	sql.Format(_T("SELECT %s Main.lID, Main.mText, Main.lParentID, Main.lDontAutoDelete, ")
-		_T("Main.lShortCut, Main.bIsGroup, Main.QuickPasteText, Main.clipOrder, Main.clipGroupOrder, ")
+		_T("Main.bFavorite, Main.lShortCut, Main.bIsGroup, Main.QuickPasteText, Main.clipOrder, Main.clipGroupOrder, ")
 		_T("Main.stickyClipOrder, Main.stickyClipGroupOrder, Main.lDate, Main.lastPasteDate FROM Main %s ")
 		_T("where %s order by %s"), IsDistinct, dataJoin, strFilter, csSort);
 
@@ -1667,9 +1713,30 @@ void CQPasteWnd::ShowRightClickMenu()
 
 		theApp.m_Language.UpdateRightClickMenu(cmSubMenu);
 
+		// Set favorite/pin menu text from the language file (new commands aren't in it by ID).
+		cmSubMenu->ModifyMenu(ID_MENU_TOGGLE_FAVORITE, MF_BYCOMMAND | MF_STRING,
+			ID_MENU_TOGGLE_FAVORITE,
+			theApp.m_Language.GetString(_T("ToggleFavoriteMenu"), _T("收藏/取消收藏")));
+		cmSubMenu->ModifyMenu(ID_MENU_TOGGLE_PIN, MF_BYCOMMAND | MF_STRING,
+			ID_MENU_TOGGLE_PIN,
+			theApp.m_Language.GetString(_T("TogglePinMenu"), _T("置顶/取消置顶")));
+
 		if (m_bShowStarredClips)
 		{
 			cmSubMenu->CheckMenuItem(ID_MENU_SHOWSTARREDCLIPS, MF_CHECKED);
+		}
+
+		// Check favorite/pin menu items for the caret item.
+		int nCheckItem = m_lstHeader.GetCaret();
+		if (nCheckItem >= 0 && nCheckItem < (int)m_listItems.size())
+		{
+			if (m_listItems[nCheckItem].m_bFavorite)
+				cmSubMenu->CheckMenuItem(ID_MENU_TOGGLE_FAVORITE, MF_CHECKED);
+			bool bPinned = (theApp.m_GroupID > 0)
+				? (m_listItems[nCheckItem].m_stickyClipGroupOrder != INVALID_STICKY)
+				: (m_listItems[nCheckItem].m_stickyClipOrder != INVALID_STICKY);
+			if (bPinned)
+				cmSubMenu->CheckMenuItem(ID_MENU_TOGGLE_PIN, MF_CHECKED);
 		}
 
 		cmSubMenu->TrackPopupMenu(TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, pp.x, pp.y, this, NULL);
@@ -4925,6 +4992,11 @@ void CQPasteWnd::GetDispInfo(NMHDR* pNMHDR, LRESULT* pResult)
 					m_listItems[pItem->iItem].m_lID > 0)
 				{
 					CString cs;
+					if (m_listItems[pItem->iItem].m_bFavorite)
+					{
+						cs += _T("<favorite>");
+					}
+
 					if (m_listItems[pItem->iItem].m_bDontAutoDelete)
 					{
 						cs += _T("<noautodelete>");
@@ -4953,6 +5025,18 @@ void CQPasteWnd::GetDispInfo(NMHDR* pNMHDR, LRESULT* pResult)
 						{
 							cs += _T("<sticky>");
 						}
+					}
+
+					// Pin quick-action marker (pin button lit when pinned)
+					if (theApp.m_GroupID > 0)
+					{
+						if (m_listItems[pItem->iItem].m_stickyClipGroupOrder != INVALID_STICKY)
+							cs += _T("<pinsticky>");
+					}
+					else
+					{
+						if (m_listItems[pItem->iItem].m_stickyClipOrder != INVALID_STICKY)
+							cs += _T("<pinsticky>");
 					}
 
 					// attached to a group
@@ -5468,6 +5552,109 @@ void CQPasteWnd::OnMenuSearchQuickPaste()
 	}
 }
 
+// Toggle the favorite flag of one list item (by index).
+void CQPasteWnd::ToggleFavoriteAtIndex(int index)
+{
+	if (index < 0 || index >= (int)m_listItems.size())
+		return;
+
+	int id = m_listItems[index].m_lID;
+	bool newVal = !m_listItems[index].m_bFavorite;
+	try
+	{
+		theApp.m_db.execDMLEx(_T("UPDATE Main SET bFavorite = %d WHERE lID = %d;"), newVal ? 1 : 0, id);
+	}
+	CATCH_SQLITE_EXCEPTION
+
+	m_listItems[index].m_bFavorite = newVal;
+	if (m_bFavoriteMode && !newVal)
+	{
+		FillList(_T(""));
+		return;
+	}
+	m_lstHeader.RefreshRow(index);
+}
+
+// Toggle the pin (sticky) state of one list item (by index).
+// Reuses the existing sticky mechanism: pin = make top sticky, unpin = remove sticky.
+void CQPasteWnd::TogglePinAtIndex(int index)
+{
+	if (index < 0 || index >= (int)m_listItems.size())
+		return;
+
+	int id = m_listItems[index].m_lID;
+	bool pinned = (theApp.m_GroupID > 0)
+		? (m_listItems[index].m_stickyClipGroupOrder != INVALID_STICKY)
+		: (m_listItems[index].m_stickyClipOrder != INVALID_STICKY);
+
+	CClip clip;
+	if (!clip.LoadMainTable(id))
+		return;
+
+	bool sort = false;
+	if (pinned)
+	{
+		RemoveStickyInternal(id, sort);
+	}
+	else
+	{
+		clip.MakeStickyTop(theApp.m_GroupID);
+		clip.ModifyMainTable();
+		sort = SyncClipDataToArrayData(clip);
+	}
+
+	if (sort)
+	{
+		if (theApp.m_GroupID > 0)
+			std::sort(m_listItems.begin(), m_listItems.end(), CMainTable::GroupSortDesc);
+		else
+			std::sort(m_listItems.begin(), m_listItems.end(), CMainTable::SortDesc);
+		m_lstHeader.RefreshVisibleRows();
+	}
+	else
+	{
+		m_lstHeader.RefreshRow(index);
+	}
+}
+
+// Set the favorite mode (true = show favorites only). Refreshes the list.
+void CQPasteWnd::SetFavoriteMode(bool enable)
+{
+	if (m_bFavoriteMode == enable)
+		return;
+	m_bFavoriteMode = enable;
+	m_bShowStarredClips = false;
+	FillList(_T(""));
+}
+
+void CQPasteWnd::OnToggleFavorite()
+{
+	ARRAY Indexs;
+	m_lstHeader.GetSelectionIndexes(Indexs);
+	for (int i = 0; i < Indexs.GetSize(); i++)
+		ToggleFavoriteAtIndex(Indexs[i]);
+}
+
+void CQPasteWnd::OnTogglePin()
+{
+	ARRAY Indexs;
+	m_lstHeader.GetSelectionIndexes(Indexs);
+	for (int i = 0; i < Indexs.GetSize(); i++)
+		TogglePinAtIndex(Indexs[i]);
+}
+
+LRESULT CQPasteWnd::OnToggleFavoriteByIndex(WPARAM wParam, LPARAM /*lParam*/)
+{
+	ToggleFavoriteAtIndex((int)wParam);
+	return 0;
+}
+
+LRESULT CQPasteWnd::OnTogglePinByIndex(WPARAM wParam, LPARAM /*lParam*/)
+{
+	TogglePinAtIndex((int)wParam);
+	return 0;
+}
+
 void CQPasteWnd::OnMenuShowStarredClips()
 {
 	m_bShowStarredClips = !m_bShowStarredClips;
@@ -5617,10 +5804,15 @@ LRESULT CQPasteWnd::OnSetListCount(WPARAM wParam, LPARAM lParam)
 	m_lstHeader.SetItemCountEx((int)wParam);
 
 	if ((int)wParam == 0 &&
-		(m_strSearch != _T("") || m_bShowStarredClips))
+		(m_strSearch != _T("") || m_bShowStarredClips || m_bFavoriteMode))
 	{
 		m_noSearchResults = true;
-		if (m_bShowStarredClips && m_strSearch == _T(""))
+		if (m_bFavoriteMode && m_strSearch == _T(""))
+		{
+			CString text = theApp.m_Language.GetString("NoFavoriteClips", "没有收藏条目");
+			m_noSearchResultsStatic.SetWindowText(text);
+		}
+		else if (m_bShowStarredClips && m_strSearch == _T(""))
 		{
 			CString text = theApp.m_Language.GetString("NoStarredClips", "没有置顶条目");
 			m_noSearchResultsStatic.SetWindowText(text);
@@ -5704,6 +5896,7 @@ void CQPasteWnd::FillMainTable(CMainTable& table, CppSQLite3Query& q)
 	table.m_Desc = q.fieldValue(_T("mText"));
 	table.m_bHasParent = q.getIntField(_T("lParentID")) >= 0;
 	table.m_bDontAutoDelete = q.getIntField(_T("lDontAutoDelete")) > 0;
+	table.m_bFavorite = q.getIntField(_T("bFavorite")) > 0;
 	table.m_bHasShortCut = q.getIntField(_T("lShortCut")) > 0;
 	table.m_bIsGroup = q.getIntField(_T("bIsGroup")) > 0;
 	table.m_QuickPaste = q.fieldValue(_T("QuickPasteText"));

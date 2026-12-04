@@ -180,52 +180,52 @@ int CDittoXWindow::IndexToPos(int index, bool horizontal)
 	case 0:
 		if (horizontal)
 		{
-			return m_dpi.Scale(28);
+			return m_dpi.Scale(42);
 		}
 		else
 		{
-			return m_dpi.Scale(8);
+			return m_dpi.Scale(9);
 		}
 		break;
 	case 1:
-		if (horizontal)
-		{
-			return m_dpi.Scale(56);
-		}
-		else
-		{
-			return m_dpi.Scale(32);
-		}
-		break;
-	case 2:
-
 		if (horizontal)
 		{
 			return m_dpi.Scale(84);
 		}
 		else
 		{
-			return m_dpi.Scale(56);
+			return m_dpi.Scale(51);
+		}
+		break;
+	case 2:
+
+		if (horizontal)
+		{
+			return m_dpi.Scale(126);
+		}
+		else
+		{
+			return m_dpi.Scale(93);
 		}
 		break;
 	case 3:
 		if (horizontal)
 		{
-			return m_dpi.Scale(112);
+			return m_dpi.Scale(168);
 		}
 		else
 		{
-			return m_dpi.Scale(80);
+			return m_dpi.Scale(135);
 		}
 		break;
 	case 4:
 		if (horizontal)
 		{
-			return m_dpi.Scale(120);
+			return m_dpi.Scale(180);
 		}
 		else
 		{
-			return m_dpi.Scale(104);
+			return m_dpi.Scale(171);
 		}
 		break;
 	}
@@ -251,7 +251,9 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 	CRect rcBorder(0, 0, lWidth, rcFrame.Height());
 
 	int border = m_dpi.Scale(2);
-	int widthHeight = m_dpi.Scale(16);
+	// Caption-bar action buttons: draw at 20 logical px (images auto-select the
+	// matching DPI bucket) so the icons read larger in the vertical strip.
+	int widthHeight = m_dpi.Scale(30);
 
 	for (int x = 0; x < border; x++)
 	{
@@ -268,22 +270,22 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 
 	if (m_bDrawClose)
 	{
-		iconArea += m_dpi.Scale(32);
+		iconArea += m_dpi.Scale(48);
 		closeIndex = index++;
 	}
 	if (m_bDrawChevron)
 	{
-		iconArea += m_dpi.Scale(32);
+		iconArea += m_dpi.Scale(48);
 		chevronIndex = index++;
 	}
 	if (m_bDrawMaximize)
 	{
-		iconArea += m_dpi.Scale(32);
+		iconArea += m_dpi.Scale(48);
 		maxIndex = index++;
 	}
 	if (m_bDrawMinimize)
 	{
-		iconArea += m_dpi.Scale(32);
+		iconArea += m_dpi.Scale(48);
 		minIndex = index++;
 	}
 	
@@ -297,7 +299,7 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		rightRect.SetRect(rcBorder.right - (m_captionBorderWidth - border), rcBorder.top, rcBorder.right, rcBorder.top + IndexToPos(index, false));
 		leftRect.SetRect(rcBorder.right - (m_captionBorderWidth - border), rcBorder.top + IndexToPos(index, false), rcBorder.right, rcBorder.bottom);
 		
-		textRect.SetRect(rcBorder.right, rightRect.bottom + m_dpi.Scale(10), rcBorder.right - m_captionBorderWidth, rcBorder.bottom - m_dpi.Scale(1));
+		textRect.SetRect(rcBorder.right, rightRect.bottom + m_dpi.Scale(15), rcBorder.right - m_captionBorderWidth, rcBorder.bottom - m_dpi.Scale(2));
 
 		int left = rightRect.left;
 		int right = rightRect.right;
@@ -315,7 +317,7 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		m_crMinimizeBT.SetRect(left, top, right, top + widthHeight);
 
 
-		m_crWindowIconBT.SetRect(rcBorder.right - m_dpi.Scale(24), rcBorder.bottom - m_dpi.Scale(28), rcBorder.right - m_dpi.Scale(2), rcBorder.bottom);
+		m_crWindowIconBT.SetRect(rcBorder.right - m_dpi.Scale(36), rcBorder.bottom - m_dpi.Scale(42), rcBorder.right - m_dpi.Scale(3), rcBorder.bottom);
 
 		bVertical = TRUE;
 	}
@@ -324,7 +326,7 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		rightRect.SetRect(rcBorder.left, rcBorder.top, rcBorder.left + m_captionBorderWidth - border, rcBorder.top + IndexToPos(index, false));
 		leftRect.SetRect(rcBorder.left, rcBorder.top + IndexToPos(index, false), rcBorder.left + m_captionBorderWidth - border, rcBorder.bottom);
 
-		textRect.SetRect(rcBorder.left + m_captionBorderWidth - m_dpi.Scale(0), rightRect.bottom + m_dpi.Scale(10), rcBorder.left - m_dpi.Scale(5), rcBorder.bottom - m_dpi.Scale(1));
+		textRect.SetRect(rcBorder.left + m_captionBorderWidth - m_dpi.Scale(0), rightRect.bottom + m_dpi.Scale(15), rcBorder.left - m_dpi.Scale(8), rcBorder.bottom - m_dpi.Scale(2));
 
 		int left = rightRect.left;
 		int right = rightRect.right;
@@ -341,13 +343,13 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		top = IndexToPos(minIndex, false);
 		m_crMinimizeBT.SetRect(left, top, right, top + widthHeight);
 
-		m_crWindowIconBT.SetRect(rcBorder.left + m_dpi.Scale(0), rcBorder.bottom - m_dpi.Scale(28), rcBorder.left + m_dpi.Scale(25), rcBorder.bottom);
+		m_crWindowIconBT.SetRect(rcBorder.left + m_dpi.Scale(0), rcBorder.bottom - m_dpi.Scale(42), rcBorder.left + m_dpi.Scale(38), rcBorder.bottom);
 
 		bVertical = TRUE;
 	}
 	if (m_captionPosition == CAPTION_TOP)
 	{
-		leftRect.SetRect(rcBorder.left, rcBorder.top, rcBorder.right - IndexToPos(index-1, true)- m_dpi.Scale(8), m_captionBorderWidth);
+		leftRect.SetRect(rcBorder.left, rcBorder.top, rcBorder.right - IndexToPos(index-1, true)- m_dpi.Scale(12), m_captionBorderWidth);
 		rightRect.SetRect(leftRect.right, rcBorder.top, rcBorder.right, m_captionBorderWidth);
 
 		textRect.SetRect(leftRect.right, leftRect.top, leftRect.right, leftRect.bottom);
@@ -366,14 +368,14 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		
 		left = rcBorder.right - IndexToPos(minIndex, true);
 		m_crMinimizeBT.SetRect(left, top, left + widthHeight, bottom);
-				left = rcBorder.left + m_dpi.Scale(10);
-		m_crWindowIconBT.SetRect(left, top, left + m_dpi.Scale(24), bottom);
+				left = rcBorder.left + m_dpi.Scale(15);
+		m_crWindowIconBT.SetRect(left, top, left + m_dpi.Scale(36), bottom);
 		
 		bVertical = FALSE;
 	}
 	if (m_captionPosition == CAPTION_BOTTOM)
 	{
-		leftRect.SetRect(rcBorder.left, rcBorder.bottom- m_captionBorderWidth - border, rcBorder.right - IndexToPos(index - 1, true) - m_dpi.Scale(8), rcBorder.bottom);
+		leftRect.SetRect(rcBorder.left, rcBorder.bottom- m_captionBorderWidth - border, rcBorder.right - IndexToPos(index - 1, true) - m_dpi.Scale(12), rcBorder.bottom);
 		rightRect.SetRect(leftRect.right, rcBorder.bottom - m_captionBorderWidth - border, rcBorder.right, rcBorder.bottom);
 
 		textRect.SetRect(leftRect.right, leftRect.top, leftRect.right, leftRect.bottom);
@@ -393,8 +395,8 @@ void CDittoXWindow::DoNcPaint(CWnd *pWnd)
 		left = rcBorder.right - IndexToPos(minIndex, true);
 		m_crMinimizeBT.SetRect(left, top, left + widthHeight, bottom);
 
-		left = rcBorder.left + m_dpi.Scale(10);
-		m_crWindowIconBT.SetRect(left, top, left + m_dpi.Scale(24), bottom);
+		left = rcBorder.left + m_dpi.Scale(15);
+		m_crWindowIconBT.SetRect(left, top, left + m_dpi.Scale(36), bottom);
 
 		bVertical = FALSE;
 	}

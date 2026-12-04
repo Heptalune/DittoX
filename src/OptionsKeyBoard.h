@@ -29,8 +29,7 @@ public:
 	//{{AFX_DATA(COptionsKeyBoard)
 	enum { IDD = IDD_OPTIONS_KEYSTROKES };
 	CHotKeyCtrl	m_HotKey;
-	CHotKeyCtrl	m_HotKey2;
-	CHotKeyCtrl	m_HotKey3;
+	CHotKeyCtrl m_FavoriteHotKey;
 	CHotKeyCtrl m_TextOnlyKey;
 	CHotKeyCtrl m_copyAndSaveClipboardCtrl;
 	CButton m_btWinVTakeover;

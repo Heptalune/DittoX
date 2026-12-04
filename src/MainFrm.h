@@ -61,6 +61,8 @@ public:
     #endif 
 
     CQuickPaste m_quickPaste;
+    CQPasteWnd* m_pFavoritePaste;   // separate favorites-only clipboard window
+    void ShowFavoriteWindow(bool toggleIfVisible);
     //CSystemTray m_TrayIcon;
 	CTrayNotifyIcon m_trayIcon;
     ULONG m_ulCopyGap;
@@ -110,7 +112,6 @@ protected:
     afx_msg void OnFirstShowquickpaste();
     afx_msg void OnFirstToggleConnectCV();
     afx_msg void OnUpdateFirstToggleConnectCV(CCmdUI *pCmdUI);
-    afx_msg void OnFirstHelp();
     //}}AFX_MSG
     afx_msg LRESULT OnHotKey(WPARAM wParam, LPARAM lParam);
 	void ShowQPasteWithActiveWindowCheck();

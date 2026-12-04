@@ -36,8 +36,7 @@ void COptionsKeyBoard::DoDataExchange(CDataExchange* pDX)
 	CPropertyPage::DoDataExchange(pDX);
 	//{{AFX_DATA_MAP(COptionsKeyBoard)
 	DDX_Control(pDX, IDC_HOTKEY, m_HotKey);
-	DDX_Control(pDX, IDC_HOTKEY_ACTIVATE_2, m_HotKey2);
-	DDX_Control(pDX, IDC_HOTKEY_ACTIVATE_3, m_HotKey3);
+	DDX_Control(pDX, IDC_HOTKEY_FAVORITE, m_FavoriteHotKey);
 	DDX_Control(pDX, IDC_HOTKEY_TEXT_ONLY, m_TextOnlyKey);
 	//}}AFX_DATA_MAP
 	DDX_Control(pDX, IDC_STATIC_CUSTOM_KEYS, m_CustomeKeysHelp);
@@ -64,8 +63,15 @@ BOOL COptionsKeyBoard::OnInitDialog()
 	m_pParent = (COptionsSheet *)GetParent();
 
 	theApp.m_pDittoXHotKey->CopyToCtrl(m_HotKey, m_hWnd, IDC_CHECK_WIN_DITTOX);
-	theApp.m_pDittoXHotKey2->CopyToCtrl(m_HotKey2, m_hWnd, IDC_CHECK_WIN_DITTOX2);
-	theApp.m_pDittoXHotKey3->CopyToCtrl(m_HotKey3, m_hWnd, IDC_CHECK_WIN_DITTOX3);
+
+	// Legacy second/third activation hotkeys are no longer configurable.
+	// Clear any keys saved by older versions so they stop firing silently.
+	if (theApp.m_pDittoXHotKey2)
+		theApp.m_pDittoXHotKey2->SetKey(0, true);
+	if (theApp.m_pDittoXHotKey3)
+		theApp.m_pDittoXHotKey3->SetKey(0, true);
+
+	theApp.m_pFavoriteHotKey->CopyToCtrl(m_FavoriteHotKey, m_hWnd, IDC_CHECK_WIN_FAVORITE);
 
 	theApp.m_pTextOnlyPaste->CopyToCtrl(m_TextOnlyKey, m_hWnd, IDC_CHECK_WIN_TEXT_ONLY);
 	theApp.m_pSaveClipboard->CopyToCtrl(m_saveClipboardHotKey, m_hWnd, IDC_CHECK_WIN_SAVE_CLIPBOARD);
@@ -123,9 +129,9 @@ BOOL COptionsKeyBoard::OnApply()
 	g_HotKeys.GetKeys( keys ); // save old keys just in case new ones are invalid
 	
 	theApp.m_pDittoXHotKey->CopyFromCtrl(m_HotKey, m_hWnd, IDC_CHECK_WIN_DITTOX);
-	theApp.m_pDittoXHotKey2->CopyFromCtrl(m_HotKey2, m_hWnd, IDC_CHECK_WIN_DITTOX2);
-	theApp.m_pDittoXHotKey3->CopyFromCtrl(m_HotKey3, m_hWnd, IDC_CHECK_WIN_DITTOX3);
-	
+
+	theApp.m_pFavoriteHotKey->CopyFromCtrl(m_FavoriteHotKey, m_hWnd, IDC_CHECK_WIN_FAVORITE);
+
 	theApp.m_pTextOnlyPaste->CopyFromCtrl(m_TextOnlyKey, m_hWnd, IDC_CHECK_WIN_TEXT_ONLY);
 	theApp.m_pSaveClipboard->CopyFromCtrl(m_saveClipboardHotKey, m_hWnd, IDC_CHECK_WIN_SAVE_CLIPBOARD);
 	theApp.m_pCopyAndSaveClipboard->CopyFromCtrl(m_copyAndSaveClipboardCtrl, m_hWnd, IDC_CHECK_WIN_COPY_SAVE_CLIPBOARD);

@@ -138,6 +138,7 @@ CCP_MainApp::CCP_MainApp()
 	m_activeGroupId = -1;
 	m_activeGroupStartTime = 0;
 	m_pUacPasteThread = NULL;
+	m_pFavoriteHotKey = NULL;
 	m_bAppRunning = false;
 	m_bAppExiting = false;
 	m_connectOnStartup = -1;
@@ -461,6 +462,8 @@ void CCP_MainApp::AfterMainCreate()
 	m_pDittoXHotKey = new CHotKey(CString("DittoXHotKey"), 704); //704 is ctrl-tilda
 	m_pDittoXHotKey2 = new CHotKey(CString("DittoXHotKey2"));
 	m_pDittoXHotKey3 = new CHotKey(CString("DittoXHotKey3"));
+
+	m_pFavoriteHotKey = new CHotKey("FavoriteHotKey", 0, false);
 
 	m_pTextOnlyPaste = new CHotKey("TextOnlyPaste", 0, true);
 

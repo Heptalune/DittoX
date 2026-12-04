@@ -25,9 +25,10 @@ class CMainTable
 {
 public:
     CMainTable(): 
-		m_lID( - 1), 
-		m_bDontAutoDelete(false), 
-		m_bIsGroup(false), 
+		m_lID( - 1),
+		m_bDontAutoDelete(false),
+		m_bFavorite(false),
+		m_bIsGroup(false),
 		m_bHasShortCut(false), 
 		m_bHasParent(false),
 		m_dateCopied(0),
@@ -44,6 +45,7 @@ public:
     long m_lID;
     CString m_Desc;
     bool m_bDontAutoDelete;
+    bool m_bFavorite;
     bool m_bIsGroup;
     bool m_bHasShortCut;
     bool m_bHasParent;
@@ -170,6 +172,7 @@ public:
 	CPopup m_popupMsg;
 	bool m_noSearchResults;
 	bool m_bShowStarredClips;
+	bool m_bFavoriteMode;   // when true this window shows only favorite clips
 	CAccel m_timerAction;
 	__int64 m_lastDbWrite;
 	bool m_pendingRefresh;
@@ -439,6 +442,10 @@ protected:
 	afx_msg void OnMenuSearchFullText();
 	afx_msg void OnMenuSearchQuickPaste();
 	afx_msg void OnMenuShowStarredClips();
+	afx_msg void OnToggleFavorite();
+	afx_msg void OnTogglePin();
+	afx_msg LRESULT OnToggleFavoriteByIndex(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnTogglePinByIndex(WPARAM wParam, LPARAM lParam);
 	afx_msg void OnMenuSimpleTextSearch();
 	afx_msg LRESULT OnPostOptions(WPARAM wParam, LPARAM lParam);
 	afx_msg void OnMakeTopStickyClip();
@@ -454,6 +461,11 @@ public:
 	afx_msg LRESULT OnNewGroup(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnDeleteId(WPARAM wParam, LPARAM lParam);
 	afx_msg void OnMenuRegularexpressionsearch();
+	void ToggleFavoriteAtIndex(int index);
+	void TogglePinAtIndex(int index);
+	void SetFavoriteMode(bool enable);
+	void SetFavoriteModeNoRefresh(bool enable) { m_bFavoriteMode = enable; m_bShowStarredClips = false; }
+	bool IsFavoriteMode() const { return m_bFavoriteMode; }
 	afx_msg void OnImportExporttogoogletranslate();
 	afx_msg void OnUpdateImportExporttogoogletranslate(CCmdUI *pCmdUI);
 	afx_msg void OnImportExportclipBitmap();

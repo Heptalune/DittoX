@@ -36,6 +36,7 @@ BOOL CGetSetOptions::m_bDescShowLeadingWhiteSpace;
 long CGetSetOptions::m_bDoubleClickingOnCaptionDoes;
 BOOL CGetSetOptions::m_bPrompForNewGroupName;
 BOOL CGetSetOptions::m_bWinVTakeover;
+long CGetSetOptions::m_nFavoriteWindowMode;
 CString CGetSetOptions::m_csIPListToPutOnClipboard;
 BOOL CGetSetOptions::m_bLogSendReceiveErrors;
 BOOL CGetSetOptions::m_HideDittoXOnHotKeyIfAlreadyShown;
@@ -259,6 +260,7 @@ void CGetSetOptions::LoadSettings()
 	m_bDoubleClickingOnCaptionDoes = GetDoubleClickingOnCaptionDoes();
 	m_bPrompForNewGroupName = GetPrompForNewGroupName();
 	m_bWinVTakeover = GetWinVTakeover();
+	m_nFavoriteWindowMode = GetFavoriteWindowMode();
 	m_csIPListToPutOnClipboard = GetListToPutOnClipboard();
 	m_bLogSendReceiveErrors = GetLogSendReceiveErrors();
 	m_HideDittoXOnHotKeyIfAlreadyShown = GetHideDittoXOnHotKeyIfAlreadyShown();
@@ -1323,6 +1325,16 @@ BOOL CGetSetOptions::GetWinVTakeover()
 	return GetProfileLong("WinVTakeoverEnabled", FALSE);
 }
 
+void CGetSetOptions::SetFavoriteWindowMode(long mode)
+{
+	m_nFavoriteWindowMode = mode;
+	SetProfileLong("FavoriteWindowMode", mode);
+}
+long CGetSetOptions::GetFavoriteWindowMode()
+{
+	return GetProfileLong("FavoriteWindowMode", 0);
+}
+
 void CGetSetOptions::SetEcoMode(BOOL bOption)
 {
 	SetProfileLong("EcoModeEnabled", bOption);
@@ -1481,7 +1493,13 @@ void CGetSetOptions::SetThumbStyle(long nStyle)
 }
 long CGetSetOptions::GetThumbStyle()
 {
-	return GetProfileLong("ThumbStyle", 0);
+	// 0 = thumbnails only, 1 = absolute path only, 2 = thumbnail + path.
+	// Old values: 0 = text + small thumbnail, 1 = large thumbnail only.
+	// Keep both out-of-range values sane and default to the thumbnail-only view.
+	long nStyle = GetProfileLong("ThumbStyle", 0);
+	if (nStyle < 0 || nStyle > 2)
+		nStyle = 0;
+	return nStyle;
 }
 void CGetSetOptions::SetThumbSize(long nSize)
 {
@@ -2152,7 +2170,7 @@ void CGetSetOptions::SetUseModernScrollBar(BOOL val)
 
 BOOL CGetSetOptions::GetUseModernScrollBar()
 {
-	return GetProfileLong(_T("UseModernScrollBar"), TRUE);
+	return GetProfileLong(_T("UseModernScrollBar"), FALSE);
 }
 
 void CGetSetOptions::SetPasteAsAdmin(BOOL val)

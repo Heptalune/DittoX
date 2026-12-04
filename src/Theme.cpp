@@ -67,8 +67,8 @@ void CTheme::LoadDefaults()
 	m_scrollBarThumbHover = RGB(140, 140, 140);
 	m_scrollBarTrack = RGB(240, 240, 240);
 
-	m_captionSize = 25;
-	m_captionFontSize = 19;
+	m_captionSize = 33;
+	m_captionFontSize = 35;
 }
 
 bool CTheme::Load(CString csTheme, bool bHeaderOnly, bool bCheckLastWriteTime)

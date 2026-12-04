@@ -507,6 +507,9 @@ BEGIN
             MENUITEM "移除置顶设置",       ID_STICKYCLIPS_REMOVESTICKYSETTING
         END
         MENUITEM SEPARATOR
+        MENUITEM "收藏该剪贴项",          ID_MENU_TOGGLE_FAVORITE
+        MENUITEM "置顶该剪贴项",          ID_MENU_TOGGLE_PIN
+        MENUITEM SEPARATOR
         POPUP "导入/导出"
         BEGIN
             MENUITEM "导入条目",              32855
@@ -776,33 +779,29 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,25,151,335,10
 END
 
-IDD_OPTIONS_KEYSTROKES DIALOGEX 0, 0, 373, 165
+IDD_OPTIONS_KEYSTROKES DIALOGEX 0, 0, 373, 154
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "键盘快捷键"
 FONT 8, "MS Shell Dlg", 0, 0, 0x1
 BEGIN
     CONTROL         "接管系统 Win+V 快捷键",IDC_CHECK_WIN_V_TAKEOVER,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,8,349,13
     LTEXT           "将 Windows 的 Win+V 剪贴板历史快捷键替换为 DittoX。\n禁用系统剪贴板历史并重启资源管理器生效。\nCtrl+V 粘贴不受影响。",IDC_STATIC_WINV_HINT,12,22,349,26
-    CONTROL         "HotKey1",IDC_HOTKEY,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,62,80,14
+    LTEXT           "激活 DittoX",IDC_STATIC_ACTIVATE,12,62,100,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_HOTKEY,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,62,80,14
     CONTROL         "Win",IDC_CHECK_WIN_DITTOX,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,62,33,14
-    CONTROL         "",IDC_HOTKEY_TEXT_ONLY,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,110,80,14
-    CONTROL         "Win",IDC_CHECK_WIN_TEXT_ONLY,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,110,33,14
-    LTEXT           "激活 DittoX",IDC_STATIC_ACTIVATE,12,62,71,14,SS_CENTERIMAGE
-    LTEXT           "仅粘贴文本",IDC_STATIC_ACTIVATE2,12,110,71,14,SS_CENTERIMAGE
-    CONTROL         "",IDC_HOTKEY_SAVE_CLIPBOARD,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,126,80,14
-    CONTROL         "Win",IDC_CHECK_WIN_SAVE_CLIPBOARD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,126,33,14
-    LTEXT           "保存当前剪贴板",IDC_STATIC_COLLECT_CLIPBOARD,12,126,77,14,SS_CENTERIMAGE
-    CONTROL         "",IDC_HOTKEY_ACTIVATE_2,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,78,80,14
-    CONTROL         "Win",IDC_CHECK_WIN_DITTOX2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,78,33,14
-    LTEXT           "激活 DittoX",IDC_STATIC_ACTIVATE3,12,78,71,14,SS_CENTERIMAGE
-    CONTROL         "",IDC_HOTKEY_ACTIVATE_3,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,94,80,14
-    CONTROL         "Win",IDC_CHECK_WIN_DITTOX3,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,94,33,14
-    LTEXT           "激活 DittoX",IDC_STATIC_ACTIVATE4,12,94,71,14,SS_CENTERIMAGE
-    CONTROL         "按应用发送自定义按键",IDC_STATIC_CUSTOM_KEYS,
-                    "MfcLink",WS_TABSTOP,245,58,127,13
-    CONTROL         "",IDC_HOTKEY_COPYSAVECLIPBOARD,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,143,80,14
-    CONTROL         "Win",IDC_CHECK_WIN_COPY_SAVE_CLIPBOARD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,143,33,14
-    LTEXT           "复制并保存当前剪贴板",IDC_STATIC_COLLECT_CLIPBOARD2,12,143,111,14,SS_CENTERIMAGE
+    LTEXT           "激活 DittoX 收藏",IDC_STATIC_FAVORITE,12,80,100,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_HOTKEY_FAVORITE,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,80,80,14
+    CONTROL         "Win",IDC_CHECK_WIN_FAVORITE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,80,33,14
+    LTEXT           "仅粘贴文本",IDC_STATIC_ACTIVATE2,12,98,100,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_HOTKEY_TEXT_ONLY,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,98,80,14
+    CONTROL         "Win",IDC_CHECK_WIN_TEXT_ONLY,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,98,33,14
+    LTEXT           "保存当前剪贴板",IDC_STATIC_COLLECT_CLIPBOARD,12,114,100,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_HOTKEY_SAVE_CLIPBOARD,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,114,80,14
+    CONTROL         "Win",IDC_CHECK_WIN_SAVE_CLIPBOARD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,114,33,14
+    LTEXT           "复制并保存当前剪贴板",IDC_STATIC_COLLECT_CLIPBOARD2,12,114,111,14,SS_CENTERIMAGE
+    CONTROL         "",IDC_HOTKEY_COPYSAVECLIPBOARD,"msctls_hotkey32",WS_BORDER | WS_TABSTOP,128,130,80,14
+    CONTROL         "Win",IDC_CHECK_WIN_COPY_SAVE_CLIPBOARD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,210,130,33,14
+    CONTROL         "按应用发送自定义按键",IDC_STATIC_CUSTOM_KEYS,"MfcLink",WS_TABSTOP,250,58,120,13
 END
 
 IDD_OPTIONS_GENERAL DIALOGEX 0, 0, 375, 290
@@ -840,6 +839,8 @@ BEGIN
     LTEXT           "数据库路径",IDC_STATIC_DATABASE_PATH,9,170,57,13,SS_CENTERIMAGE
     COMBOBOX        IDC_COMBO_POPUP_POSITION,67,127,130,95,CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL | WS_TABSTOP
     LTEXT           "弹出位置",IDC_STATIC_POPUP_POS,9,127,51,12,SS_CENTERIMAGE
+    LTEXT           "收藏剪贴板打开方式",IDC_STATIC_FAVORITE_MODE,205,127,70,12,SS_CENTERIMAGE
+    COMBOBOX        IDC_COMBO_FAVORITE_MODE,277,127,60,60,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "显示字体",IDC_STATIC_FONT,9,148,51,14,SS_CENTERIMAGE
     CONTROL         "环境变量",IDC_MFCLINK_ENV_VAR,"MfcLink",WS_TABSTOP,67,185,283,14
     CONTROL         "隐私政策: https://ditto-cp.sourceforge.io/PrivacyPolicy.php",IDC_MFCLINK2,
@@ -1083,8 +1084,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,5,0,0
- PRODUCTVERSION 0,5,0,0
+ FILEVERSION 0,6,0,0
+ PRODUCTVERSION 0,6,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -1100,12 +1101,12 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "FileDescription", "DittoX"
-            VALUE "FileVersion", "0.5.0.0"
+            VALUE "FileVersion", "0.6.0.0"
             VALUE "InternalName", "CP_Main"
             VALUE "LegalCopyright", "Copyright (C) 2003 DittoX (sabrogden). DittoX is a personal fork."
             VALUE "OriginalFilename", "DittoX"
             VALUE "ProductName", "DittoX"
-            VALUE "ProductVersion", "0.5.0.0"
+            VALUE "ProductVersion", "0.6.0.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -1383,6 +1384,19 @@ IDB_STICKY_24_24        PNG                     "res\\Sticky_24_24.png"
 IDB_STICKY_20_20        PNG                     "res\\Sticky_20_20.png"
 
 IDB_STICKY_16_16        PNG                     "res\\Sticky_16_16.png"
+
+IDB_STAR_GRAY_32_32     PNG                     "res\\star_gray_32_32.png"
+IDB_STAR_GRAY_24_24     PNG                     "res\\star_gray_24_24.png"
+IDB_STAR_GRAY_20_20     PNG                     "res\\star_gray_20_20.png"
+IDB_STAR_GRAY_16_16     PNG                     "res\\star_gray_16_16.png"
+IDB_PIN_GRAY_32_32      PNG                     "res\\pin_gray_32_32.png"
+IDB_PIN_GRAY_24_24      PNG                     "res\\pin_gray_24_24.png"
+IDB_PIN_GRAY_20_20      PNG                     "res\\pin_gray_20_20.png"
+IDB_PIN_GRAY_16_16      PNG                     "res\\pin_gray_16_16.png"
+IDB_PIN_COLOR_32_32     PNG                     "res\\pin_color_32_32.png"
+IDB_PIN_COLOR_24_24     PNG                     "res\\pin_color_24_24.png"
+IDB_PIN_COLOR_20_20     PNG                     "res\\pin_color_20_20.png"
+IDB_PIN_COLOR_16_16     PNG                     "res\\pin_color_16_16.png"
 
 IDB_SYSTEM_MENU_16_16   PNG                     "res\\system_menu_16_16.png"
 

@@ -196,6 +196,11 @@ public:
 	static void		SetWinVTakeover(BOOL bOption);
 	static BOOL		GetWinVTakeover();
 
+	// 0 = toggle favorites window when already visible, 1 = always open a new window
+	static long		m_nFavoriteWindowMode;
+	static void		SetFavoriteWindowMode(long mode);
+	static long		GetFavoriteWindowMode();
+
 	static void		SetEcoMode(BOOL bOption);
 	static BOOL		GetEcoMode();
 	static void		ApplyEcoMode();

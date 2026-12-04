@@ -18,9 +18,9 @@ CModernScrollBar::CModernScrollBar()
 	, m_trackColor(RGB(240, 240, 240))
 	, m_thumbColor(RGB(180, 180, 180))
 	, m_thumbHoverColor(RGB(140, 140, 140))
-	, m_scrollBarWidth(8)
-	, m_scrollBarHoverWidth(12)
-	, m_cornerRadius(4)
+	, m_scrollBarWidth(5)
+	, m_scrollBarHoverWidth(9)
+	, m_cornerRadius(3)
 	, m_minThumbSize(30)
 	, m_isMouseOver(false)
 	, m_isDragging(false)
@@ -28,6 +28,7 @@ CModernScrollBar::CModernScrollBar()
 	, m_dragStartScrollPos(0)
 	, m_isVisible(false)
 	, m_trackingMouse(false)
+	, m_bDocked(false)
 {
 }
 
@@ -127,15 +128,27 @@ void CModernScrollBar::UpdateScrollBar()
 	
 	if (m_orientation == ScrollBarOrientation::Vertical)
 	{
-		// Position the scrollbar on the right side
-		int rightEdge = parentClientRect.right;
-		if (listRectInParent.right < rightEdge)
-			rightEdge = listRectInParent.right;
+		if (m_bDocked)
+		{
+			// Docked: occupy the reserved strip at the RIGHT edge of the window.
+			// The list is resized to end before this strip, so nothing is covered.
+			scrollRect.left = parentClientRect.right - scrollSize;
+			scrollRect.top = listRectInParent.top;
+			scrollRect.right = parentClientRect.right;
+			scrollRect.bottom = visibleBottom;
+		}
+		else
+		{
+			// Legacy overlay: on the right edge of the window.
+			int rightEdge = parentClientRect.right;
+			if (listRectInParent.right < rightEdge)
+				rightEdge = listRectInParent.right;
 
-		scrollRect.left = rightEdge - scrollSize;
-		scrollRect.top = listRectInParent.top;
-		scrollRect.right = rightEdge;
-		scrollRect.bottom = visibleBottom;
+			scrollRect.left = rightEdge - scrollSize;
+			scrollRect.top = listRectInParent.top;
+			scrollRect.right = rightEdge;
+			scrollRect.bottom = visibleBottom;
+		}
 	}
 	else
 	{

@@ -34,6 +34,15 @@ public:
 	
 	// Set scrollbar width/height (depending on orientation)
 	void SetWidth(int width) { m_scrollBarWidth = width; }
+
+	// Docked mode: sit beside the list (right/bottom) instead of overlaying its content.
+	void SetDocked(bool docked) { m_bDocked = docked; }
+
+	// Current strip width (thin when idle, wider on hover/drag).
+	int GetBarWidth() const { return (m_isMouseOver || m_isDragging) ? m_scrollBarHoverWidth : m_scrollBarWidth; }
+
+	// Maximum strip width (hover/drag state) - used to reserve the dock strip.
+	int GetHoverWidth() const { return m_scrollBarHoverWidth; }
 	
 	// Show/hide with fade animation
 	void Show(bool animate = true);
@@ -93,6 +102,7 @@ private:
 	int m_dragStartScrollPos;
 	bool m_isVisible;
 	bool m_trackingMouse;
+	bool m_bDocked;   // true = sit beside the list instead of overlaying it
 	
 	// Timer
 	enum { TIMER_AUTO_HIDE = 1 };

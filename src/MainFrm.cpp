@@ -38,7 +38,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_FIRST_SHOWQUICKPASTE, OnFirstShowquickpaste)
 	ON_COMMAND(ID_FIRST_TOGGLECONNECTCV, OnFirstToggleConnectCV)
 	ON_UPDATE_COMMAND_UI(ID_FIRST_TOGGLECONNECTCV, OnUpdateFirstToggleConnectCV)
-	ON_COMMAND(ID_FIRST_HELP, OnFirstHelp)
 	//}}AFX_MSG_MAP
 	ON_MESSAGE(WM_HOTKEY, OnHotKey)
 	ON_MESSAGE(WM_SHOW_TRAY_ICON, OnShowTrayIcon)
@@ -95,6 +94,7 @@ END_MESSAGE_MAP()
 
 CMainFrame::CMainFrame()
 {
+	m_pFavoritePaste = NULL;
 	m_pEditFrameWnd = NULL;
     m_keyStateModifiers = 0;
     m_startKeyStateTime = 0;
@@ -310,6 +310,12 @@ LRESULT CMainFrame::OnHotKey(WPARAM wParam, LPARAM lParam)
         //KillTimer(CLOSE_WINDOW_TIMER);
         //SetTimer(CLOSE_WINDOW_TIMER, ONE_HOUR *24, 0);
     }
+    else if(theApp.m_pFavoriteHotKey && wParam == theApp.m_pFavoriteHotKey->m_Atom)
+    {
+        // Toggle mode hides an already-visible favorites window;
+        // new-window mode always opens a fresh one.
+        ShowFavoriteWindow(CGetSetOptions::GetFavoriteWindowMode() == 0);
+    }
     else if(theApp.m_pTextOnlyPaste && wParam == theApp.m_pTextOnlyPaste->m_Atom)
     {
         DoTextOnlyPaste();
@@ -396,6 +402,47 @@ void CMainFrame::ShowQPasteWithActiveWindowCheck()
 	}
 
 	m_quickPaste.ShowQPasteWnd(this, false, true, FALSE);
+}
+
+// Show the favorites-only clipboard window.
+// If a favorites window is already visible, toggleIfVisible hides it.
+// Otherwise a new window is created (independent of the normal quick-paste window).
+void CMainFrame::ShowFavoriteWindow(bool toggleIfVisible)
+{
+	theApp.m_activeWnd.TrackActiveWnd(true);
+
+	if (m_pFavoritePaste != NULL && ::IsWindow(m_pFavoritePaste->m_hWnd))
+	{
+		if (toggleIfVisible && m_pFavoritePaste->IsWindowVisible())
+		{
+			m_pFavoritePaste->HideQPasteWindow(true);
+			return;
+		}
+		m_pFavoritePaste->SetFavoriteMode(true);
+		m_pFavoritePaste->ShowQPasteWindow(TRUE);
+		m_pFavoritePaste->ShowWindow(SW_SHOW);
+		m_pFavoritePaste->SetForegroundWindow();
+		return;
+	}
+
+	if (m_pFavoritePaste == NULL)
+		m_pFavoritePaste = new CQPasteWnd;
+
+	CPoint point;
+	CSize csSize;
+	CGetSetOptions::GetQuickPastePoint(point);
+	CGetSetOptions::GetQuickPasteSize(csSize);
+	// Offset slightly so the favorites window doesn't sit exactly on top of the normal one.
+	point.x += 20;
+	point.y += 20;
+	CRect crRect(point, csSize);
+
+	m_pFavoritePaste->SetFavoriteModeNoRefresh(true);
+	VERIFY(m_pFavoritePaste->Create(crRect, this));
+	m_pFavoritePaste->MoveWindow(crRect);
+	m_pFavoritePaste->ShowQPasteWindow(TRUE);
+	m_pFavoritePaste->ShowWindow(SW_SHOW);
+	m_pFavoritePaste->SetForegroundWindow();
 }
 
 void CMainFrame::DoTextOnlyPaste()
@@ -964,11 +1011,6 @@ CString WndName(HWND hParent)
     return cWindowText;
 }
 
-void CMainFrame::OnFirstHelp()
-{
-    CHyperLink::GotoURL(_T("https://github.com/sabrogden/DittoX/wiki"), SW_SHOW);
-}
-
 void CMainFrame::ShowEditWnd(CClipIDs& Ids)
 {
 	CWaitCursor wait;
@@ -1053,6 +1095,14 @@ void CMainFrame::OnDestroy()
 	if (m_pEditFrameWnd)
 	{
 		m_pEditFrameWnd->DestroyWindow();
+	}
+
+	if (m_pFavoritePaste)
+	{
+		if (::IsWindow(m_pFavoritePaste->m_hWnd))
+			m_pFavoritePaste->DestroyWindow();
+		delete m_pFavoritePaste;
+		m_pFavoritePaste = NULL;
 	}
 
     CFrameWnd::OnDestroy();

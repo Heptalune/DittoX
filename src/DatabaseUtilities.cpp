@@ -458,6 +458,17 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 			e.errorCode();
 		}
 
+		// Favorite flag (separate from lDontAutoDelete / sticky clips)
+		try
+		{
+			db.execQuery(_T("SELECT bFavorite FROM Main"));
+		}
+		catch (CppSQLite3Exception& e)
+		{
+			db.execDML(_T("ALTER TABLE Main ADD bFavorite INTEGER DEFAULT 0"));
+			e.errorCode();
+		}
+
 		db.execDML(_T("DROP INDEX IF EXISTS Main_NoGroup"));
 		db.execDML(_T("DROP INDEX IF EXISTS Main_InGroup"));
 		db.execDML(_T("DROP INDEX IF EXISTS Main_ShortCut"));
@@ -703,7 +714,8 @@ BOOL CreateDB(CString csFile)
 			_T("stickyClipOrder REAL, ")
 			_T("stickyClipGroupOrder REAL, ")
 			_T("MoveToGroupShortCut INTEGER, ")
-			_T("GlobalMoveToGroupShortCut INTEGER);"));
+			_T("GlobalMoveToGroupShortCut INTEGER, ")
+			_T("bFavorite INTEGER DEFAULT 0);"));
 
 		db.execDML(_T("CREATE TABLE Data(")
 			_T("lID INTEGER PRIMARY KEY AUTOINCREMENT, ")
@@ -840,7 +852,7 @@ BOOL RemoveOldEntries(bool checkIdleTime)
 				CClipIDs IDs;
 				int clipId;
 
-				CppSQLite3Query q = db.execQueryEx(_T("SELECT lID, lShortCut, lParentID, lDontAutoDelete, stickyClipOrder, stickyClipGroupOrder FROM Main WHERE bIsGroup = 0 ORDER BY clipOrder DESC LIMIT -1 OFFSET %d"), lMax);
+				CppSQLite3Query q = db.execQueryEx(_T("SELECT lID, lShortCut, lParentID, lDontAutoDelete, bFavorite, stickyClipOrder, stickyClipGroupOrder FROM Main WHERE bIsGroup = 0 AND bFavorite = 0 ORDER BY clipOrder DESC LIMIT -1 OFFSET %d"), lMax);
 				while (q.eof() == false)
 				{
 					int shortcut = q.getIntField(_T("lShortCut"));
@@ -849,7 +861,8 @@ BOOL RemoveOldEntries(bool checkIdleTime)
 					double stickyClipOrder = q.getFloatField(_T("stickyClipOrder"));
 					double stickyClipGroupOrder = q.getFloatField(_T("stickyClipGroupOrder"));
 
-					//Only delete entries that have no shortcut and don't have the flag set and aren't in groups and 
+					//Only delete entries that have no shortcut and don't have the flag set and aren't in groups and
+					// (favorites are excluded by the WHERE clause - they are never auto-deleted)
 					if (shortcut == 0 &&
 						dontDelete == 0 &&
 						parentId <= 0 &&
@@ -884,7 +897,7 @@ BOOL RemoveOldEntries(bool checkIdleTime)
 
 				CppSQLite3Query q = db.execQueryEx(_T("SELECT lID FROM Main ")
 					_T("WHERE lastPasteDate < %d AND ")
-					_T("bIsGroup = 0 AND lShortCut = 0 AND lParentID <= 0 AND lDontAutoDelete = 0 AND stickyClipOrder = -(2147483647) AND stickyClipGroupOrder = -(2147483647)"), (int)now.GetTime());
+					_T("bIsGroup = 0 AND lShortCut = 0 AND lParentID <= 0 AND lDontAutoDelete = 0 AND bFavorite = 0 AND stickyClipOrder = -(2147483647) AND stickyClipGroupOrder = -(2147483647)"), (int)now.GetTime());
 
 				while (q.eof() == false)
 				{
